@@ -48,7 +48,7 @@ variants.
 When generating exams, the *last variant* of each question is selected, unless
 the randomization option is set (see below).
 
-The next step is to edit the configuration file `conf/conf.toml` to set the title
+The next step is to edit the configuration file `config/config.toml` to set the title
 of the course, the course code, name of examiner etc.
 
 Once this is done, you may proceed to generate the exam by running the following
@@ -62,9 +62,11 @@ directory `pdf` and snapshots of the questions in the directory `png`.
 The command `make-exam` supports a number of optional command-line arguments
 described below.
 
-Add `--randomize` to randomize the selection of questions. The randomization
-uses the seed specified in `conf/conf.toml`. If the seed is missing, the seed
-will use a "non-deterministic" seed from the operating system.
+Add `--randomize` to draw variants using the seed in `config/config.toml`.
+Without a seed, TentaMaker uses randomness from the operating system. For each
+question it avoids the variant from the most recent earlier exam if another
+variant is available. Questions with only one variant are kept. Rebuilding an
+exam for a date with a saved selection reuses that selection.
 
 Add `--verbose` to see more detailed output. This is useful for example if the
 process hangs at "Building PDF file..." to see what might have gone wrong when

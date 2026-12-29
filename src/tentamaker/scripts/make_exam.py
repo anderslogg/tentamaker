@@ -102,30 +102,26 @@ def create_selection(questions, randomize, exam_date):
     # Load config
     config = toml.load(_config_path_local / _config)
 
-    # Get existing selections
-    existing_dates = sorted(f.split(".csv")[0] for f in os.listdir(_dir_selection))
-
-    # Reuse existing selection if any
-    if exam_date in existing_dates:
+    # Reuse the saved selection when rebuilding an exam.
+    if (_dir_selection / f"{exam_date}.csv").is_file():
         print(f"Reusing existing selection {exam_date}")
         return load_selection(exam_date)
 
-    # Load selection to avoid if any (last)
-    previous_dates = [d for d in existing_dates if d != exam_date]
-    previous_selection = None
-    if len(previous_dates) > 0:
-        previous_date = previous_dates[-1]
-        previous_selection = load_selection(previous_date)
-        print(f"Avoiding previous selection {previous_date}")
-
-    # Seed random number generator
     if randomize:
-        if "seed" in config:
-            seed = config["seed"]
-        else:
-            seed = os.urandom(4)
+        # Only avoid variants from the most recent earlier exam.
+        previous_date = max(
+            (p.stem for p in _dir_selection.glob("*.csv")
+             if p.is_file() and p.stem < exam_date),
+            default=None,
+        )
+        previous_selection = set()
+        if previous_date is not None:
+            previous_selection = set(load_selection(previous_date))
+            print(f"Avoiding previous selection {previous_date}")
+
+        seed = config["seed"] if "seed" in config else os.urandom(4)
         print(f"Randomizing questions using seed {seed}")
-        random.seed(os.urandom(4))
+        rng = random.Random(seed)
 
     # Get keys and parts
     keys = sorted(questions.keys())
@@ -138,27 +134,13 @@ def create_selection(questions, randomize, exam_date):
         _keys = [k for k in keys if k[0] == part]
         numbers = uniq(k[1] for k in _keys)
         for number in numbers:
-            # Get indices
-            __keys = [k for k in _keys if k[1] == number]
-            indices = [k[2] for k in __keys]
-
-            # Randomize or pick last question
+            variants = [k for k in _keys if k[1] == number]
             if randomize:
-                while True:
-                    index = indices[random.randrange(len(indices))]
-                    key = (part, number, index)
-                    if previous_selection is None:
-                        break
-                    if key in previous_selection:
-                        print(f"Avoiding {key[0]}.{key[1]}.{key[2]} from previous selection")
-                        pass
-                    else:
-                        break
+                # A question with only one variant must be allowed to repeat.
+                unused = [k for k in variants if k not in previous_selection]
+                key = rng.choice(unused or variants)
             else:
-                index = indices[-1]
-
-            # Append to selection
-            key = (part, number, index)
+                key = variants[-1]
             selection.append(key)
 
     return selection
